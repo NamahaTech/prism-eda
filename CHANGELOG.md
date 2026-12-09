@@ -10,6 +10,13 @@ stabilizes.
 
 ### Added
 
+- Mask and skeleton interchange: COCO compressed/uncompressed RLE import, RLE
+  export, crowd flags and keypoints; CVAT masks/skeletons; YOLO pose. Native
+  keypoints preserve names, topology, visibility and optional instance regions.
+- CVAT video-track import/export with real frame timestamps, object identities,
+  outside/keyframe flags, native sidecars and local browser controls. Bounded
+  indexing and explicit conversion losses are documented in the format guide.
+
 - Experimental COCO, Ultralytics YOLO detection/segmentation, and CVAT for images
   adapters with atomic imports, explicit conversion-loss handling, portable
   native sidecars, and local browser controls. Supported shapes and limitations

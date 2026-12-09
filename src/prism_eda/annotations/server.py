@@ -260,9 +260,16 @@ def serve(
                             "split": body.get("split", "unassigned"),
                         }
                     )
-                    project.import_images(
-                        body["path"], format=body["format"], **options
-                    )
+                    if body["format"] == "cvat-video":
+                        project.import_cvat_video(
+                            body["path"],
+                            video_path=body["video_path"],
+                            split=body.get("split", "unassigned"),
+                        )
+                    else:
+                        project.import_images(
+                            body["path"], format=body["format"], **options
+                        )
                 elif path == "/api/export":
                     if revision != project.revision:
                         raise ConflictError("Project changed; reload first")
@@ -270,11 +277,19 @@ def serve(
                         project.export(
                             body["path"], copy_media=bool(body.get("copy_media"))
                         )
+                    elif body.get("format") == "cvat-video":
+                        project.export_cvat_video(
+                            body["path"],
+                            stream_id=body["stream_id"],
+                            allow_lossy=body.get("allow_lossy") is True,
+                            copy_media=bool(body.get("copy_media")),
+                        )
                     elif body.get("format") in {
                         "coco",
                         "cvat",
                         "yolo-detect",
                         "yolo-segment",
+                        "yolo-pose",
                     }:
                         image_format = body["format"]
                         kwargs = {}

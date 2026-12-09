@@ -1,13 +1,20 @@
-"""CVAT for images 1.1 XML. Video tracks and unsupported shapes fail explicitly."""
+"""CVAT image XML with shared mask and skeleton geometry contracts."""
 
 from __future__ import annotations
 
 import xml.etree.ElementTree as ET
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 from ..exchange import export_directory
 from .common import annotation, commit, finish, image_records, prepare, write_images
+from .cvat_shapes import (
+    read_shape,
+    read_xml,
+    schemas_from_xml,
+    write_labels,
+    write_shape,
+)
 
 if TYPE_CHECKING:
     from ..project import AnnotationProject
@@ -22,19 +29,10 @@ def import_cvat(
 ) -> list[str]:
     revision = project.revision
     source = Path(source).expanduser().resolve()
-    if source.stat().st_size > 64 * 1024 * 1024:
-        raise ValueError("CVAT XML exceeds the 64 MiB import limit")
-    raw = source.read_bytes()
-    if b"<!DOCTYPE" in raw.upper() or b"<!ENTITY" in raw.upper() or b"\x00" in raw:
-        raise ValueError("XML entities, DTDs and non-UTF8 XML are not supported")
-    try:
-        tree = ET.fromstring(raw)
-    except ET.ParseError as exc:
-        raise ValueError("Invalid CVAT XML") from exc
-    if tree.tag != "annotations" or tree.findtext("version") != "1.1":
-        raise ValueError("Expected CVAT for images XML version 1.1")
+    tree = read_xml(source)
     if any(child.tag not in {"version", "meta", "image"} for child in tree):
-        raise ValueError("CVAT video tracks are not supported by the image adapter")
+        raise ValueError("Use import_cvat_video for CVAT video tracks")
+    schemas = schemas_from_xml(tree)
     root = Path(media_root).expanduser().resolve() if media_root else source.parent
     records, seen = [], set()
     for im in tree.findall("image"):
@@ -50,44 +48,13 @@ def import_cvat(
         )
         records.extend(group)
         for shape in im:
-            geometry: dict[str, Any]
-            if any(child.tag != "attribute" for child in shape):
-                raise ValueError("Unsupported nested CVAT shape content")
-            if shape.tag == "box":
-                x, y, right, bottom = [
-                    float(shape.attrib[k]) for k in ("xtl", "ytl", "xbr", "ybr")
-                ]
-                geometry = {"x": x, "y": y, "width": right - x, "height": bottom - y}
-                rotation = float(shape.get("rotation", "0"))
-                kind = "rotated_box" if rotation else "box"
-                if rotation:
-                    geometry["angle"] = rotation
-            elif shape.tag == "polygon":
-                kind, geometry = (
-                    "polygon",
-                    {
-                        "points": [
-                            [float(v) for v in pair.split(",")]
-                            for pair in shape.attrib["points"].split(";")
-                        ]
-                    },
-                )
-                if any(len(p) != 2 for p in geometry["points"]):
-                    raise ValueError("CVAT polygon vertices require x,y pairs")
-            elif shape.tag == "tag":
-                kind, geometry = "classification", {}
-            else:
-                raise ValueError(f"Unsupported CVAT image shape: {shape.tag}")
-            attrs: dict[str, Any] = {
-                a.attrib["name"]: a.text or "" for a in shape.findall("attribute")
-            }
-            flags = {
-                k: v
-                for k, v in shape.attrib.items()
-                if k in {"occluded", "group_id", "z_order"} and v != "0"
-            }
-            if flags:
-                attrs["cvat_flags"] = flags
+            kind, geometry, attrs = read_shape(
+                shape,
+                shape.attrib["label"],
+                group[1]["width"],
+                group[1]["height"],
+                schemas,
+            )
             records.append(
                 annotation(group[1], kind, shape.attrib["label"], geometry, attrs)
             )
@@ -103,10 +70,22 @@ def export_cvat(
 ) -> Path:
     snapshot, streams, annotations, losses = prepare(
         project,
-        {"box", "rotated_box", "polygon", "classification"},
+        {"box", "rotated_box", "polygon", "classification", "mask", "keypoints"},
         allow_lossy,
         episode_ids,
+        preserved_attributes=frozenset(
+            {"cvat_attributes", "cvat_flags", "cvat_point_attributes"}
+        ),
     )
+    for a in annotations:
+        if a["kind"] == "keypoints" and any(
+            key in a["geometry"] for key in ("bbox", "instance_geometry", "flip_idx")
+        ):
+            losses.append(
+                {"id": a["id"], "reason": "pose region or flip mapping only in sidecar"}
+            )
+    if losses and not allow_lossy:
+        raise ValueError("CVAT conversion would lose semantics; use allow_lossy=True")
     with export_directory(destination) as stage:
         names = write_images(stage, streams)
         tree = ET.Element("annotations")
@@ -114,12 +93,7 @@ def export_cvat(
         task = ET.SubElement(ET.SubElement(tree, "meta"), "task")
         ET.SubElement(task, "mode").text = "annotation"
         ET.SubElement(task, "size").text = str(len(streams))
-        labels = ET.SubElement(task, "labels")
-        for name in sorted({a["label"] for a in annotations}):
-            label = ET.SubElement(labels, "label")
-            ET.SubElement(label, "name").text = name
-            ET.SubElement(label, "type").text = "any"
-            ET.SubElement(label, "attributes")
+        write_labels(task, annotations)
         for i, s in enumerate(streams):
             im = ET.SubElement(
                 tree,
@@ -134,32 +108,7 @@ def export_cvat(
             for a in annotations:
                 if a["stream_id"] != s["id"]:
                     continue
-                g = a["geometry"]
-                attrs = {"label": a["label"], "source": "manual"}
-                if a["kind"] in {"box", "rotated_box"}:
-                    attrs.update(
-                        {
-                            "xtl": str(g["x"]),
-                            "ytl": str(g["y"]),
-                            "xbr": str(g["x"] + g["width"]),
-                            "ybr": str(g["y"] + g["height"]),
-                            "rotation": str(g.get("angle", 0)),
-                            "occluded": "0",
-                            "z_order": "0",
-                        }
-                    )
-                    ET.SubElement(im, "box", attrs)
-                elif a["kind"] == "polygon":
-                    attrs.update(
-                        {
-                            "points": ";".join(f"{p[0]},{p[1]}" for p in g["points"]),
-                            "occluded": "0",
-                            "z_order": "0",
-                        }
-                    )
-                    ET.SubElement(im, "polygon", attrs)
-                else:
-                    ET.SubElement(im, "tag", attrs)
+                write_shape(im, a)
         ET.indent(tree)
         ET.ElementTree(tree).write(
             stage / "annotations.xml", encoding="utf-8", xml_declaration=True
@@ -169,6 +118,6 @@ def export_cvat(
             snapshot,
             names,
             losses,
-            "CVAT for images 1.1: boxes, rotated boxes, polygons, tags",
+            "CVAT for images 1.1: boxes, polygons, masks, skeletons, tags",
         )
     return Path(destination).resolve()

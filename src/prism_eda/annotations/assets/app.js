@@ -581,7 +581,12 @@ function drawShape(g, kind, color, label = "") {
       context.globalAlpha = 1;
     } else {
       for (const [a, b] of g.edges || []) {
-        if (g.points[a] && g.points[b]) {
+        if (
+          g.points[a] &&
+          g.points[b] &&
+          g.points[a][2] !== 0 &&
+          g.points[b][2] !== 0
+        ) {
           context.beginPath();
           context.moveTo(...g.points[a].slice(0, 2));
           context.lineTo(...g.points[b].slice(0, 2));
@@ -590,6 +595,7 @@ function drawShape(g, kind, color, label = "") {
       }
     }
     for (const p of g.points) {
+      if (kind === "keypoints" && p[2] === 0) continue;
       context.beginPath();
       context.arc(p[0], p[1], Math.max(3, canvas.width / 180), 0, Math.PI * 2);
       context.fill();
@@ -724,6 +730,7 @@ function dialog(title, fields, note, action) {
           `[name="${field.name}"]`,
         );
         input.parentElement.hidden = !field.formats.includes(format.value);
+        input.disabled = input.parentElement.hidden;
       }
     };
     format.onchange = updateFields;
@@ -871,15 +878,17 @@ $("export").onclick = () =>
           ["v2.1", "LeRobot v2.1"],
           ["gr00t", "GR00T (source modality mapping)"],
           ["subepisode", "Derived sub-episode project"],
-          ["coco", "COCO image boxes / polygons"],
+          ["coco", "COCO boxes / polygons / masks / skeletons"],
           ["yolo-detect", "YOLO image detection"],
           ["yolo-segment", "YOLO image segmentation polygons"],
+          ["yolo-pose", "YOLO pose skeletons"],
           ["cvat", "CVAT for images 1.1"],
+          ["cvat-video", "CVAT video tracks"],
         ],
       },
       {
         name: "image_scope",
-        formats: ["coco", "cvat", "yolo-detect", "yolo-segment"],
+        formats: ["coco", "cvat", "yolo-detect", "yolo-segment", "yolo-pose"],
         label: "Image export selection",
         options: [
           ["current", "Current image episode"],
@@ -888,7 +897,14 @@ $("export").onclick = () =>
       },
       {
         name: "allow_lossy",
-        formats: ["coco", "cvat", "yolo-detect", "yolo-segment"],
+        formats: [
+          "coco",
+          "cvat",
+          "yolo-detect",
+          "yolo-segment",
+          "yolo-pose",
+          "cvat-video",
+        ],
         label: "Image format limitations",
         options: [
           ["false", "Stop if labels or semantics are unsupported"],
@@ -918,7 +934,7 @@ $("export").onclick = () =>
       },
       {
         name: "copy_media",
-        formats: ["native"],
+        formats: ["native", "cvat-video"],
         label: "Native export media",
         options: [
           ["false", "Reference originals"],
@@ -932,6 +948,7 @@ $("export").onclick = () =>
       await api("/api/export", {
         ...values,
         episode_id: episode?.id,
+        stream_id: camera?.id,
         copy_media: values.copy_media === "true",
         allow_lossy: values.allow_lossy === "true",
       });
@@ -1066,7 +1083,7 @@ $("camera-settings").onclick = () => {
 
 $("import-images").onclick = () =>
   dialog(
-    "Import image annotations",
+    "Import annotations",
     [
       {
         name: "path",
@@ -1080,19 +1097,29 @@ $("import-images").onclick = () =>
           ["coco", "COCO instances"],
           ["yolo", "Ultralytics YOLO"],
           ["cvat", "CVAT for images 1.1"],
+          ["cvat-video", "CVAT video tracks"],
         ],
       },
       {
+        name: "video_path",
+        label: "Local video matching CVAT frames",
+        formats: ["cvat-video"],
+        required: true,
+      },
+      {
         name: "media_root",
+        formats: ["coco", "cvat"],
         label:
           "Image root (COCO / CVAT; defaults to annotation file directory)",
       },
       {
         name: "task",
         label: "YOLO task",
+        formats: ["yolo"],
         options: [
           ["detect", "Detection boxes"],
           ["segment", "Segmentation polygons"],
+          ["pose", "Pose skeletons"],
         ],
       },
       {
@@ -1106,10 +1133,10 @@ $("import-images").onclick = () =>
         ],
       },
     ],
-    "Imports all supported labels as one undoable edit. Unsupported masks, skeletons, video tracks and multipart polygons stop the import. YOLO reads directory splits and needs the annotation-io extra.",
+    "Imports all supported labels as one undoable edit. COCO/CVAT support masks and skeletons; CVAT tracks require the original video. Multipart COCO polygons must be encoded as RLE. YOLO reads directory splits and needs the annotation-io extra.",
     async (values) => {
       await api("/api/import-images", values);
       await refreshLibrary();
-      notice("Image annotations imported. The entire import can be undone.");
+      notice("Annotations imported. The entire import can be undone.");
     },
   );

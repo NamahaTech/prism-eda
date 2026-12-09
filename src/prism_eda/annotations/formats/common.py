@@ -80,6 +80,8 @@ def prepare(
     kinds: set[str],
     allow_lossy: bool,
     episode_ids: list[str] | None = None,
+    *,
+    preserved_attributes: frozenset[str] = frozenset(),
 ) -> tuple[
     dict[str, Any], list[dict[str, Any]], list[dict[str, Any]], list[dict[str, str]]
 ]:
@@ -119,7 +121,10 @@ def prepare(
             continue
         if not a["label"]:
             raise ValueError("Interchange shapes require a nonempty class label")
-        if any(a[k] for k in ("parent_id", "object_id", "text", "attributes")):
+        if (
+            any(a[k] for k in ("parent_id", "object_id", "text"))
+            or set(a["attributes"]) - preserved_attributes
+        ):
             losses.append(
                 {
                     "id": a["id"],

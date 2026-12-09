@@ -148,6 +148,49 @@ def validate_geometry(annotation: Annotation, stream: Stream) -> None:
                 type(i) is not int or not 0 <= i < len(points) for i in edge
             ):
                 raise ValueError("Skeleton edges must reference existing points")
+        if annotation.kind == "keypoints":
+            names = g.get("names")
+            if names is not None and (
+                not isinstance(names, list)
+                or len(names) != len(points)
+                or any(not isinstance(n, str) or not n for n in names)
+                or len(set(names)) != len(names)
+            ):
+                raise ValueError("Skeleton names must be unique and match points")
+            if "bbox" in g:
+                box = g["bbox"]
+                if not isinstance(box, list) or len(box) != 4:
+                    raise ValueError("Pose bbox must be [x,y,width,height]")
+                validate_geometry(
+                    Annotation(
+                        annotation.episode_id,
+                        "box",
+                        0,
+                        0,
+                        geometry=dict(zip(("x", "y", "width", "height"), box)),
+                    ),
+                    stream,
+                )
+            if "flip_idx" in g and (
+                not isinstance(g["flip_idx"], list)
+                or any(type(i) is not int for i in g["flip_idx"])
+                or sorted(g["flip_idx"]) != list(range(len(points)))
+            ):
+                raise ValueError("flip_idx must be a permutation of point indices")
+            if "instance_geometry" in g:
+                instance = g["instance_geometry"]
+                if instance.get("kind") not in {"mask", "polygon"}:
+                    raise ValueError("Pose instance geometry must be mask or polygon")
+                validate_geometry(
+                    Annotation(
+                        annotation.episode_id,
+                        instance["kind"],
+                        0,
+                        0,
+                        geometry=instance["geometry"],
+                    ),
+                    stream,
+                )
     elif annotation.kind == "mask":
         # Row-major alternating background/foreground runs, starting with background.
         counts = g.get("counts")

@@ -247,12 +247,12 @@ def test_import_refuses_symlink_escape(tmp_path):
     assert not p.records()
 
 
-def test_unsupported_coco_mask_and_multipart_are_atomic(tmp_path):
+def test_invalid_coco_mask_and_multipart_are_atomic(tmp_path):
     Image.new("RGB", (20, 20)).save(tmp_path / "image.png")
     path = tmp_path / "annotations.json"
     p = AnnotationProject.create(tmp_path / "p")
     for segmentation in (
-        {"size": [20, 20], "counts": [0, 400]},
+        {"size": [20, 20], "counts": [0, 399]},
         [[0, 0, 10, 0, 10, 10], [10, 10, 20, 10, 20, 20]],
     ):
         path.write_text(
@@ -277,3 +277,264 @@ def test_unsupported_coco_mask_and_multipart_are_atomic(tmp_path):
         with pytest.raises(ValueError):
             p.import_images(path, format="coco")
         assert p.revision == 0 and not p.records()
+
+
+@pytest.mark.parametrize(
+    "format,filename", [("coco", "annotations.json"), ("cvat", "annotations.xml")]
+)
+def test_mask_holes_and_islands_roundtrip(image_project, tmp_path, format, filename):
+    import numpy as np
+
+    from prism_eda.annotations.formats.geometry import native_mask, runs_decode
+
+    p, e, stream = image_project
+    p.delete(p.records("annotation")[0]["id"])
+    pixels = np.zeros((80, 120), dtype=np.uint8)
+    pixels[3:20, 7:30] = 1
+    pixels[6:10, 10:14] = 0
+    pixels[60:65, 100:110] = 1
+    p.put(
+        Annotation(
+            e.id,
+            "mask",
+            0,
+            0,
+            label="cup",
+            stream_id=stream.id,
+            geometry=native_mask(pixels),
+        )
+    )
+    out = p.export_images(tmp_path / "out", format=format)
+    restored = AnnotationProject.create(tmp_path / "restored")
+    restored.import_images(out / filename, format=format)
+    g = restored.records("annotation")[0]["geometry"]
+    assert np.array_equal(runs_decode(g["counts"], g["size"]), pixels)
+
+
+@pytest.mark.parametrize(
+    "format,filename",
+    [("coco", "annotations.json"), ("cvat", "annotations.xml"), ("yolo", "data.yaml")],
+)
+def test_named_skeleton_roundtrip(image_project, tmp_path, format, filename):
+    p, e, stream = image_project
+    p.delete(p.records("annotation")[0]["id"])
+    geometry = {
+        "points": [[10, 10, 2], [30, 40, 1], [0, 0, 0]],
+        "names": ["wrist", "finger", "tip"],
+        "edges": [[0, 1], [1, 2]],
+    }
+    p.put(
+        Annotation(
+            e.id,
+            "keypoints",
+            0,
+            0,
+            label="hand",
+            stream_id=stream.id,
+            geometry=geometry,
+        )
+    )
+    kwargs = {"task": "pose"} if format == "yolo" else {}
+    out = p.export_images(tmp_path / "out", format=format, **kwargs)
+    restored = AnnotationProject.create(tmp_path / "restored")
+    restored.import_images(out / filename, format=format, **kwargs)
+    g = restored.records("annotation")[0]["geometry"]
+    for key in geometry:
+        assert g[key] == geometry[key]
+
+
+def test_compressed_coco_rle_and_invalid_runs():
+    from prism_eda.annotations.formats.geometry import (
+        compressed_counts,
+        from_coco_rle,
+        runs_decode,
+    )
+
+    # Counts [0, 2, 3, 1] encode as 0, 2, 3, (1 - 2) in signed five-bit chunks.
+    assert compressed_counts("023O", 6) == [0, 2, 3, 1]
+    mask = from_coco_rle({"size": [2, 3], "counts": "023O"}, 3, 2)
+    assert runs_decode(mask["counts"], mask["size"]).tolist() == [[1, 0, 0], [1, 0, 1]]
+    for counts in ([1, -1, 6], [1, 4], [True, 5]):
+        with pytest.raises(ValueError):
+            runs_decode(counts, [2, 3])
+    with pytest.raises(ValueError):
+        compressed_counts("P", 6)
+
+
+def test_video_track_frames_visibility_and_atomicity(tmp_path):
+    import shutil
+    import subprocess
+    import xml.etree.ElementTree as ET
+
+    if not shutil.which("ffmpeg") or not shutil.which("ffprobe"):
+        pytest.skip("FFmpeg required")
+    video = tmp_path / "clip.mp4"
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-v",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "color=size=32x24:rate=5:duration=1",
+            "-pix_fmt",
+            "yuv420p",
+            str(video),
+        ],
+        check=True,
+    )
+    xml = tmp_path / "tracks.xml"
+    xml.write_text(
+        '<annotations><version>1.1</version><track id="7" label="cup">'
+        '<box frame="0" outside="0" keyframe="1" occluded="1" '
+        'xtl="1" ytl="2" xbr="10" ybr="12"/>'
+        '<box frame="2" outside="0" keyframe="0" xtl="2" ytl="2" xbr="11" ybr="12"/>'
+        '<box frame="4" outside="1" keyframe="1" xtl="3" ytl="2" xbr="12" ybr="12"/>'
+        "</track></annotations>"
+    )
+    p = AnnotationProject.create(tmp_path / "p")
+    p.import_cvat_video(xml, video_path=video, offset=1, clock_scale=2)
+    rows = sorted(p.records("annotation"), key=lambda a: a["start"])
+    assert [a["start"] for a in rows] == pytest.approx([1, 1.8, 2.6])
+    assert len({a["object_id"] for a in rows}) == 1
+    assert rows[1]["origin"] == "interpolated"
+    assert rows[2]["attributes"]["outside"] is True
+    out = p.export_cvat_video(
+        tmp_path / "out", stream_id=p.records("stream")[0]["id"], copy_media=True
+    )
+    shapes = ET.parse(out / "annotations.xml").findall("track/box")
+    assert [a.get("frame") for a in shapes] == ["0", "2", "4"]
+    assert [a.get("keyframe") for a in shapes] == ["1", "0", "1"]
+    assert shapes[0].get("occluded") == "1"
+    restored = import_native(out, tmp_path / "native")
+    assert restored.records("annotation") == p.records("annotation")
+    before = p.snapshot()
+    xml.write_text(xml.read_text().replace('frame="4"', 'frame="99"'))
+    with pytest.raises(ValueError, match="out-of-range"):
+        p.import_cvat_video(xml, video_path=video)
+    assert p.snapshot() == before
+    changed = dict(rows[0])
+    changed["start"] = changed["end"] = 1.01
+    p.edit([changed])
+    with pytest.raises(ValueError, match="actual video frame"):
+        p.export_cvat_video(tmp_path / "bad", stream_id=p.records("stream")[0]["id"])
+    assert not (tmp_path / "bad").exists()
+
+
+def test_coco_combined_pose_mask_and_explicit_loss(image_project, tmp_path):
+    import numpy as np
+
+    from prism_eda.annotations.formats.geometry import native_mask
+
+    p, e, s = image_project
+    p.delete(p.records("annotation")[0]["id"])
+    geometry = {
+        "points": [[10, 10, 2], [30, 40, 1]],
+        "names": ["a", "b"],
+        "edges": [[0, 1]],
+        "bbox": [5, 5, 40, 40],
+        "instance_geometry": {
+            "kind": "mask",
+            "geometry": native_mask(np.ones((80, 120), dtype=np.uint8)),
+        },
+    }
+    p.put(
+        Annotation(
+            e.id,
+            "keypoints",
+            0,
+            0,
+            label="hand",
+            stream_id=s.id,
+            geometry=geometry,
+            attributes={"iscrowd": 1},
+        )
+    )
+    out = p.export_images(tmp_path / "coco", format="coco")
+    restored = AnnotationProject.create(tmp_path / "restored")
+    restored.import_images(out / "annotations.json", format="coco")
+    assert restored.records("annotation")[0]["geometry"] == geometry
+    assert restored.records("annotation")[0]["attributes"] == {"iscrowd": 1}
+    with pytest.raises(ValueError, match="lose semantics"):
+        p.export_images(tmp_path / "cvat", format="cvat")
+    p.export_images(tmp_path / "cvat", format="cvat", allow_lossy=True)
+    assert json.loads((tmp_path / "cvat/conversion-report.json").read_text())["losses"]
+
+
+def test_vfr_mask_and_skeleton_tracks(tmp_path):
+    import shutil
+    import subprocess
+
+    import numpy as np
+
+    from prism_eda.annotations import Object
+    from prism_eda.annotations.formats.cvat_video import frame_times
+    from prism_eda.annotations.formats.geometry import native_mask
+
+    if not shutil.which("ffmpeg") or not shutil.which("ffprobe"):
+        pytest.skip("FFmpeg required")
+    video = tmp_path / "vfr.mp4"
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-v",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "color=size=32x24:rate=5:duration=1",
+            "-vf",
+            "setpts='if(lt(N,2),N,2+(N-2)*3)/(5*TB)'",
+            "-fps_mode",
+            "vfr",
+            "-bf",
+            "0",
+            "-pix_fmt",
+            "yuv420p",
+            str(video),
+        ],
+        check=True,
+    )
+    times = frame_times(video)
+    assert len({round(b - a, 5) for a, b in zip(times, times[1:])}) > 1
+    p = AnnotationProject.create(tmp_path / "p")
+    e = p.add_episode("vfr", 2)
+    s = p.add_media(e.id, video)
+    geometries = {
+        "mask": native_mask(
+            np.pad(np.ones((4, 5), dtype=np.uint8), ((2, 18), (3, 24)))
+        ),
+        "keypoints": {
+            "points": [[2, 3, 2], [10, 15, 1]],
+            "names": ["a", "b"],
+            "edges": [[0, 1]],
+        },
+    }
+    for kind, geometry in geometries.items():
+        obj = Object(e.id, kind)
+        p.put(obj)
+        for t in (times[0], times[-1]):
+            p.put(
+                Annotation(
+                    e.id,
+                    kind,
+                    t,
+                    t,
+                    label=kind,
+                    stream_id=s.id,
+                    object_id=obj.id,
+                    geometry=geometry,
+                )
+            )
+    out = p.export_cvat_video(tmp_path / "out", stream_id=s.id)
+    restored = AnnotationProject.create(tmp_path / "restored")
+    restored.import_cvat_video(out / "annotations.xml", video_path=video)
+    for kind, geometry in geometries.items():
+        rows = sorted(
+            [a for a in restored.records("annotation") if a["kind"] == kind],
+            key=lambda a: a["start"],
+        )
+        assert [a["start"] for a in rows] == [times[0], times[-1]]
+        assert all(a["geometry"] == geometry for a in rows)
+        assert len({a["object_id"] for a in rows}) == 1

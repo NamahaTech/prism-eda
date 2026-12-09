@@ -358,3 +358,15 @@ class AnnotationProject:
         if format not in adapters:
             raise ValueError("Image format must be coco, yolo or cvat")
         return adapters[format](self, destination, **kwargs)
+
+    def import_cvat_video(self, source: str | Path, **kwargs: Any) -> list[str]:
+        """Import CVAT tracks against an explicit local video_path."""
+        from .formats.cvat_video import import_cvat_video
+
+        return import_cvat_video(self, source, **kwargs)
+
+    def export_cvat_video(self, destination: str | Path, **kwargs: Any) -> Path:
+        """Export one video stream with exact frame timing and native sidecar."""
+        from .formats.cvat_video import export_cvat_video
+
+        return export_cvat_video(self, destination, **kwargs)

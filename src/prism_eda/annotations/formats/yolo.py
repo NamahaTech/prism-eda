@@ -1,13 +1,14 @@
-"""Ultralytics detection/segmentation directories. No downloads or YAML execution."""
+"""Ultralytics detect, segment and pose. No downloads or YAML execution."""
 
 from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from ..exchange import export_directory, safe_path
 from .common import annotation, commit, finish, image_records, prepare, write_images
+from .geometry import pose_box, skeleton
 
 if TYPE_CHECKING:
     from ..project import AnnotationProject
@@ -16,8 +17,8 @@ if TYPE_CHECKING:
 def import_yolo(
     project: AnnotationProject, source: str | Path, *, task: str = "detect"
 ) -> list[str]:
-    if task not in {"detect", "segment"}:
-        raise ValueError("YOLO task must be detect or segment")
+    if task not in {"detect", "segment", "pose"}:
+        raise ValueError("YOLO task must be detect, segment or pose")
     try:
         import yaml  # type: ignore[import-untyped]
     except ImportError as exc:
@@ -47,6 +48,18 @@ def import_yolo(
         or len(set(names)) != len(names)
     ):
         raise ValueError("YOLO names must be unique nonempty class names")
+    count, dims = 0, 0
+    if task == "pose":
+        shape = data.get("kpt_shape")
+        if (
+            not isinstance(shape, list)
+            or len(shape) != 2
+            or type(shape[0]) is not int
+            or not 1 <= shape[0] <= 1000
+            or shape[1] not in (2, 3)
+        ):
+            raise ValueError("YOLO pose needs kpt_shape=[count,2|3], count <=1000")
+        count, dims = shape
     records, seen = [], set()
     for split in ("train", "val", "test"):
         entries = data.get(split)
@@ -99,16 +112,27 @@ def import_yolo(
                     if not 0 <= category < len(names):
                         raise ValueError("YOLO label has unknown class ID")
                     coords = [float(v) for v in values[1:]]
-                    if any(not 0 <= v <= 1 for v in coords):
+                    normalized = (
+                        coords[:4]
+                        + [
+                            v
+                            for i, v in enumerate(coords[4:])
+                            if dims != 3 or i % 3 != 2
+                        ]
+                        if task == "pose"
+                        else coords
+                    )
+                    if any(not 0 <= v <= 1 for v in normalized):
                         raise ValueError(
                             "YOLO coordinates must be finite and normalized to [0,1]"
                         )
-                    if task == "detect":
-                        if len(coords) != 4:
+                    geometry: dict[str, Any]
+                    if task in {"detect", "pose"}:
+                        if len(coords) != 4 + (count * dims if task == "pose" else 0):
                             raise ValueError(
                                 "Detection rows require class cx cy width height"
                             )
-                        cx, cy, w, h = coords
+                        cx, cy, w, h = coords[:4]
                         kind, geometry = (
                             "box",
                             {
@@ -136,6 +160,47 @@ def import_yolo(
                                 ]
                             },
                         )
+                    if task == "pose":
+                        points = []
+                        for i in range(4, len(coords), dims):
+                            visibility = coords[i + 2] if dims == 3 else 2
+                            if visibility not in (0, 1, 2):
+                                raise ValueError(
+                                    "YOLO keypoint visibility must be 0,1,2"
+                                )
+                            points.append(
+                                [
+                                    coords[i] * s["width"],
+                                    coords[i + 1] * s["height"],
+                                    int(visibility),
+                                ]
+                            )
+                        schema = data.get("prism_skeletons", {}).get(str(category), {})
+                        names_config = data.get("kpt_names", {})
+                        point_names = names_config.get(
+                            category,
+                            names_config.get(
+                                str(category), [f"point_{i + 1}" for i in range(count)]
+                            ),
+                        )
+                        kind, geometry = (
+                            "keypoints",
+                            {
+                                "points": points,
+                                "names": point_names,
+                                "edges": schema.get("edges", []),
+                                "bbox": [
+                                    geometry[k] for k in ("x", "y", "width", "height")
+                                ],
+                            },
+                        )
+                        skeleton(geometry)
+                        if "flip_idx" in data:
+                            if sorted(data["flip_idx"]) != list(range(count)):
+                                raise ValueError(
+                                    "YOLO flip_idx must be a keypoint permutation"
+                                )
+                            geometry["flip_idx"] = data["flip_idx"]
                     records.append(annotation(s, kind, names[category], geometry))
     if not seen:
         raise ValueError("No images found in YOLO directory splits")
@@ -150,10 +215,13 @@ def export_yolo(
     allow_lossy: bool = False,
     episode_ids: list[str] | None = None,
 ) -> Path:
-    if task not in {"detect", "segment"}:
-        raise ValueError("YOLO task must be detect or segment")
+    if task not in {"detect", "segment", "pose"}:
+        raise ValueError("YOLO task must be detect, segment or pose")
     snapshot, streams, annotations, losses = prepare(
-        project, {"box" if task == "detect" else "polygon"}, allow_lossy, episode_ids
+        project,
+        {{"detect": "box", "segment": "polygon", "pose": "keypoints"}[task]},
+        allow_lossy,
+        episode_ids,
     )
     classes = sorted({a["label"] for a in annotations})
     if not classes:
@@ -166,6 +234,27 @@ def export_yolo(
             "Assign train, val or test to every selected image "
             "episode before YOLO export"
         )
+    schemas: dict[str, tuple[list[str], list[list[int]]]] = {}
+    for a in annotations if task == "pose" else []:
+        schema = skeleton(a["geometry"])
+        if a["label"] in schemas and schemas[a["label"]] != schema:
+            raise ValueError("YOLO pose class has inconsistent point order or edges")
+        schemas[a["label"]] = schema
+        if "instance_geometry" in a["geometry"]:
+            losses.append(
+                {
+                    "id": a["id"],
+                    "reason": "pose instance mask/polygon retained only in sidecar",
+                }
+            )
+    if task == "pose" and not schemas:
+        raise ValueError("YOLO pose export requires at least one skeleton")
+    if schemas and len({len(v[0]) for v in schemas.values()}) != 1:
+        raise ValueError(
+            "YOLO pose requires a uniform number of keypoints across classes"
+        )
+    if losses and not allow_lossy:
+        raise ValueError("YOLO conversion would lose semantics; use allow_lossy=True")
     with export_directory(destination) as stage:
         names = write_images(stage, streams)
         for s in streams:
@@ -181,7 +270,9 @@ def export_yolo(
                 if a["stream_id"] != s["id"]:
                     continue
                 g, w, h = a["geometry"], s["width"], s["height"]
-                if task == "detect":
+                if task in {"detect", "pose"}:
+                    if task == "pose":
+                        g = dict(zip(("x", "y", "width", "height"), pose_box(g)))
                     coords = [
                         (g["x"] + g["width"] / 2) / w,
                         (g["y"] + g["height"] / 2) / h,
@@ -190,6 +281,12 @@ def export_yolo(
                     ]
                 else:
                     coords = [v for p in g["points"] for v in (p[0] / w, p[1] / h)]
+                if task == "pose":
+                    coords += [
+                        v
+                        for p in a["geometry"]["points"]
+                        for v in (p[0] / w, p[1] / h, p[2] if len(p) > 2 else 2)
+                    ]
                 lines.append(
                     str(classes.index(a["label"]))
                     + " "
@@ -197,10 +294,29 @@ def export_yolo(
                 )
             label_path.write_text("\n".join(lines) + ("\n" if lines else ""))
         # JSON is a YAML subset; avoids adding a serializer dependency to exports.
-        configuration = {
+        configuration: dict[str, Any] = {
             "names": classes,
             **{split: f"images/{split}" for split in sorted(set(splits.values()))},
         }
+        if task == "pose":
+            configuration.update(
+                {
+                    "kpt_shape": [len(next(iter(schemas.values()))[0]), 3],
+                    "kpt_names": {
+                        str(classes.index(name)): schema[0]
+                        for name, schema in schemas.items()
+                    },
+                    "prism_skeletons": {
+                        str(classes.index(name)): {"edges": schema[1]}
+                        for name, schema in schemas.items()
+                    },
+                }
+            )
+            flips = [a["geometry"].get("flip_idx") for a in annotations]
+            if any(f is not None for f in flips):
+                if any(f != flips[0] for f in flips):
+                    raise ValueError("YOLO pose needs one shared flip_idx mapping")
+                configuration["flip_idx"] = flips[0]
         (stage / "data.yaml").write_text(json.dumps(configuration, indent=2) + "\n")
         finish(stage, snapshot, names, losses, f"Ultralytics YOLO {task}")
     return Path(destination).resolve()

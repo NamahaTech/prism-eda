@@ -57,6 +57,12 @@ sidecar. See `docs/usage_docs/annotations.md` for current format/version limits.
 sidecars; `coco.py`, `yolo.py`, and `cvat.py` own their external schemas. Imports
 commit once with a revision check; exports stage a new directory. Optional YAML
 parsing is imported only for YOLO input. No video extraction is implicit.
+`import_cvat_video` / `export_cvat_video` delegate to `formats/cvat_video.py`,
+which owns bounded FFprobe timestamp indexing and one-camera track conversion.
+`geometry.py` owns bounded mask order/RLE conversion and skeleton schemas;
+`cvat_shapes.py` shares XML geometry and skeleton metadata across both CVAT modes.
+Keypoint geometry accepts names, edges, visibility, optional bbox/instance_geometry
+and a validated optional flip_idx permutation. These are additive schema-v1 fields.
 
 ### Shared principles
 

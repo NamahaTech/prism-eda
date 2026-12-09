@@ -30,7 +30,7 @@ removed, or materially re-scoped.
 Still required before production qualification: hundreds-of-hours and
 mask-heavy scale benchmarks, broader real-robot data tests, GR00T GPU training,
 exact VFR editing, spatial edit handles, and richer quality diagnostics.
-AI assistance, collaboration, depth/audio editing, COCO/YOLO/CVAT conversion,
+AI assistance, collaboration, depth/audio editing,
 and ROS/MCAP ingestion remain future work. Details and contracts:
 `docs/usage_docs/annotations.md`.
 
@@ -486,9 +486,10 @@ identifiers, and over-wide categoricals.
 
 ### Image annotation interchange
 
-Implemented experimental COCO boxes/single polygons, YOLO detect/segment, and
-CVAT for images 1.1 boxes/rotated boxes/polygons/tags in both directions. Python
-and local-browser APIs share atomic imports and explicit loss reports with
-portable native sidecars. See `usage_docs/annotation-formats.md`. RLE/crowd,
-COCO keypoints/multipart polygons, YOLO pose/OBB, CVAT video tracks/masks/skeletons,
-and production-scale qualification remain unimplemented.
+Implemented experimental COCO boxes/single polygons/RLE masks/crowd flags/keypoints,
+YOLO detect/segment/pose, and CVAT image masks/skeletons plus video-track interchange.
+Python and local-browser APIs share atomic imports and explicit loss reports with
+native sidecars. CVAT video uses actual presentation timestamps and preserves
+persistent identities and visibility/keyframe flags. See `usage_docs/annotation-formats.md`.
+Multipart COCO polygons, YOLO OBB, filtered CVAT frame remapping and
+production-scale qualification remain unimplemented.
