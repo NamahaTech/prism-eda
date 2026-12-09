@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Callable
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any
@@ -331,3 +332,29 @@ class AnnotationProject:
         from .server import serve
 
         return serve(self, port=port, open_browser=open_browser)
+
+    def import_images(
+        self, source: str | Path, *, format: str, **kwargs: Any
+    ) -> list[str]:
+        """Atomically import COCO, YOLO or CVAT image labels; no remote access."""
+        from .formats import import_coco, import_cvat, import_yolo
+
+        adapters: dict[str, Callable[..., list[str]]] = {
+            "coco": import_coco,
+            "yolo": import_yolo,
+            "cvat": import_cvat,
+        }
+        if format not in adapters:
+            raise ValueError("Image format must be coco, yolo or cvat")
+        return adapters[format](self, source, **kwargs)
+
+    def export_images(
+        self, destination: str | Path, *, format: str, **kwargs: Any
+    ) -> Path:
+        """Export image labels, a portable native sidecar and a loss report."""
+        from .formats import export_coco, export_cvat, export_yolo
+
+        adapters = {"coco": export_coco, "yolo": export_yolo, "cvat": export_cvat}
+        if format not in adapters:
+            raise ValueError("Image format must be coco, yolo or cvat")
+        return adapters[format](self, destination, **kwargs)

@@ -75,6 +75,9 @@ prism-annotate = "prism_eda.annotations.__main__:main"
 
 # Optional dependencies for users who want extra features, or for your own dev/testing
 [project.optional-dependencies]
+annotation-io = [
+    "pyyaml>=6.0",
+]
 dev = [
     "build>=1.2.0",
     "hatchling>=1.25.0",

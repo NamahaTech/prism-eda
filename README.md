@@ -104,7 +104,9 @@ python -m prism_eda.annotations /tmp/annotation-demo --demo
 ```
 
 The demo requires FFmpeg and generates synthetic two-camera recordings, not real
-robot training data. See the [annotation guide](docs/usage_docs/annotations.md)
+robot training data. COCO, YOLO and CVAT image import/export are also available
+with explicit [format limits](docs/usage_docs/annotation-formats.md).
+See the [annotation guide](docs/usage_docs/annotations.md)
 for installation, all tools, training-format contracts, and current limits.
 
 ## Why it exists

@@ -79,3 +79,5 @@ and runnable today — including the optional
 next (more recipes, richer privacy payloads, scale backends), see the
 [implementation status ledger](../implementation-status.md) and the
 [public API & architecture doc](../public-api-and-architecture.md).
+
+- [COCO, YOLO and CVAT image interchange](annotation-formats.md)

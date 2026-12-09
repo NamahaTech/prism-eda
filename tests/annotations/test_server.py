@@ -56,3 +56,73 @@ def test_loopback_capability_revision_and_video_ranges(tmp_path):
             .read()
             .startswith(b'{"error"')
         )
+
+
+def test_image_import_export_api_is_atomic_and_revision_checked(tmp_path):
+    from PIL import Image
+
+    Image.new("RGB", (100, 80)).save(tmp_path / "image.png")
+    source = tmp_path / "annotations.json"
+    source.write_text(
+        json.dumps(
+            {
+                "images": [
+                    {"id": 1, "file_name": "image.png", "width": 100, "height": 80}
+                ],
+                "categories": [{"id": 1, "name": "cup"}],
+                "annotations": [
+                    {"id": 1, "image_id": 1, "category_id": 1, "bbox": [10, 20, 30, 40]}
+                ],
+            }
+        )
+    )
+    project = AnnotationProject.create(tmp_path / "project")
+    with project.serve(open_browser=False) as editor:
+        parsed = urlparse(editor.url)
+        base = f"http://{parsed.netloc}"
+        headers = {
+            "X-Annotation-Token": parse_qs(parsed.fragment)["token"][0],
+            "Content-Type": "application/json",
+        }
+
+        def post(route, **body):
+            return json.load(
+                urlopen(
+                    Request(
+                        base + route, headers=headers, data=json.dumps(body).encode()
+                    )
+                )
+            )
+
+        post(
+            "/api/import-images",
+            revision=0,
+            path=str(source),
+            format="coco",
+            split="train",
+        )
+        assert len(project.records("annotation")) == 1
+        with pytest.raises(HTTPError) as error:
+            post("/api/import-images", revision=0, path=str(source), format="coco")
+        assert error.value.code == 409
+        post(
+            "/api/export",
+            revision=project.revision,
+            path=str(tmp_path / "export"),
+            format="yolo-detect",
+            image_scope="current",
+            episode_id=project.records("episode")[0]["id"],
+        )
+        assert (tmp_path / "export/data.yaml").is_file()
+        malformed = tmp_path / "bad.xml"
+        malformed.write_text("<annotations>")
+        before = project.snapshot()
+        with pytest.raises(HTTPError) as error:
+            post(
+                "/api/import-images",
+                revision=project.revision,
+                path=str(malformed),
+                format="cvat",
+            )
+        assert error.value.code == 400
+        assert project.snapshot() == before

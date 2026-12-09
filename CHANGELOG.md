@@ -10,6 +10,12 @@ stabilizes.
 
 ### Added
 
+- Experimental COCO, Ultralytics YOLO detection/segmentation, and CVAT for images
+  adapters with atomic imports, explicit conversion-loss handling, portable
+  native sidecars, and local browser controls. Supported shapes and limitations
+  are documented in `docs/usage_docs/annotation-formats.md`. Optional
+  `annotation-io` extra adds safe YAML parsing for YOLO imports.
+
 - Experimental `prism_eda.annotations` package and `prism-annotate` CLI: local
   browser editing of image regions, video keyframes, object identities, nested
   activities, events, captions, manual OCR, and grounded Q&A.

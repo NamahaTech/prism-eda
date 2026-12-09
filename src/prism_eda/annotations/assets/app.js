@@ -709,11 +709,25 @@ function dialog(title, fields, note, action) {
         input.add(new Option(text, value));
     } else input = element(field.multiline ? "textarea" : "input");
     input.name = field.name;
-    input.value = field.value ?? "";
+    input.value = field.value ?? field.options?.[0]?.[0] ?? "";
     input.required = !!field.required;
     if (field.placeholder) input.placeholder = field.placeholder;
     label.append(input);
     $("dialog-fields").append(label);
+  }
+  const format = $("dialog-fields").querySelector('[name="format"]');
+  if (format) {
+    const updateFields = () => {
+      for (const field of fields) {
+        if (!field.formats) continue;
+        const input = $("dialog-fields").querySelector(
+          `[name="${field.name}"]`,
+        );
+        input.parentElement.hidden = !field.formats.includes(format.value);
+      }
+    };
+    format.onchange = updateFields;
+    updateFields();
   }
   dialogAction = action;
   $("dialog").showModal();
@@ -857,24 +871,54 @@ $("export").onclick = () =>
           ["v2.1", "LeRobot v2.1"],
           ["gr00t", "GR00T (source modality mapping)"],
           ["subepisode", "Derived sub-episode project"],
+          ["coco", "COCO image boxes / polygons"],
+          ["yolo-detect", "YOLO image detection"],
+          ["yolo-segment", "YOLO image segmentation polygons"],
+          ["cvat", "CVAT for images 1.1"],
+        ],
+      },
+      {
+        name: "image_scope",
+        formats: ["coco", "cvat", "yolo-detect", "yolo-segment"],
+        label: "Image export selection",
+        options: [
+          ["current", "Current image episode"],
+          ["all", "All image episodes (image-only project)"],
+        ],
+      },
+      {
+        name: "allow_lossy",
+        formats: ["coco", "cvat", "yolo-detect", "yolo-segment"],
+        label: "Image format limitations",
+        options: [
+          ["false", "Stop if labels or semantics are unsupported"],
+          ["true", "Allow omissions; retain all labels in native sidecar"],
         ],
       },
       {
         name: "language",
+        formats: ["v3.0", "v2.1", "gr00t"],
         label: "Training instruction",
         options: [
           ["episode", "Episode task"],
           ["deepest", "Deepest certain task / subtask"],
         ],
       },
-      { name: "start", label: "Sub-episode start (seconds)", value: "0" },
+      {
+        name: "start",
+        label: "Sub-episode start (seconds)",
+        value: "0",
+        formats: ["subepisode"],
+      },
       {
         name: "end",
+        formats: ["subepisode"],
         label: "Sub-episode end (seconds)",
         value: String(episode?.duration || 0),
       },
       {
         name: "copy_media",
+        formats: ["native"],
         label: "Native export media",
         options: [
           ["false", "Reference originals"],
@@ -882,13 +926,14 @@ $("export").onclick = () =>
         ],
       },
     ],
-    "Existing destinations are never overwritten. Training exports require recorded robot states/actions. Geometry, Q&A and events are preserved in a sidecar; trainers must opt in to use them.",
+    "Existing destinations are never overwritten. LeRobot/GR00T require recorded states/actions. Image exports include a conversion report and portable native sidecar. Standard trainers read only their supported labels.",
     async (values) => {
       notice("Exporting… this can take time for large recordings.");
       await api("/api/export", {
         ...values,
         episode_id: episode?.id,
         copy_media: values.copy_media === "true",
+        allow_lossy: values.allow_lossy === "true",
       });
       notice(`Export complete: ${values.path}`);
     },
@@ -1018,3 +1063,53 @@ $("camera-settings").onclick = () => {
     },
   );
 };
+
+$("import-images").onclick = () =>
+  dialog(
+    "Import image annotations",
+    [
+      {
+        name: "path",
+        label: "Local annotation file (.json / .yaml / .xml)",
+        required: true,
+      },
+      {
+        name: "format",
+        label: "Format",
+        options: [
+          ["coco", "COCO instances"],
+          ["yolo", "Ultralytics YOLO"],
+          ["cvat", "CVAT for images 1.1"],
+        ],
+      },
+      {
+        name: "media_root",
+        label:
+          "Image root (COCO / CVAT; defaults to annotation file directory)",
+      },
+      {
+        name: "task",
+        label: "YOLO task",
+        options: [
+          ["detect", "Detection boxes"],
+          ["segment", "Segmentation polygons"],
+        ],
+      },
+      {
+        name: "split",
+        label: "COCO / CVAT split",
+        options: [
+          ["unassigned", "Unassigned"],
+          ["train", "Train"],
+          ["val", "Validation"],
+          ["test", "Test"],
+        ],
+      },
+    ],
+    "Imports all supported labels as one undoable edit. Unsupported masks, skeletons, video tracks and multipart polygons stop the import. YOLO reads directory splits and needs the annotation-io extra.",
+    async (values) => {
+      await api("/api/import-images", values);
+      await refreshLibrary();
+      notice("Image annotations imported. The entire import can be undone.");
+    },
+  );

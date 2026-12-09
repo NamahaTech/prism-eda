@@ -285,7 +285,14 @@ mask-heavy projects need further benchmarking and storage work. This release
 does not certify hundred-hour performance.
 
 Not implemented: AI assistance, collaboration/review queues, exact VFR frame-index
-editing, mask propagation, ontology administration, COCO/YOLO/CVAT adapters,
+editing, mask propagation, ontology administration, CVAT video tracks and advanced image format adapters,
 ROS/MCAP ingestion, depth/audio editing, and production-scale performance validation.
 These limits are deliberate scope records, not implied support through arbitrary
 metadata fields.
+
+## Image format interoperability
+
+COCO, YOLO, and CVAT image adapters now support explicit import/export for boxes
+and polygons, plus rotated boxes and tags in CVAT. Imports are atomic; exports
+include portable native sidecars and conversion reports. See the
+[format guide](annotation-formats.md) for the exact support matrix and examples.

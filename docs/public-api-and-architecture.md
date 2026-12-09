@@ -52,6 +52,12 @@ time via scale plus offset. Images use EXIF-oriented display coordinates. Export
 adapters state what standard trainers consume and preserve other labels in a
 sidecar. See `docs/usage_docs/annotations.md` for current format/version limits.
 
+`AnnotationProject.import_images` / `export_images` dispatch to `annotations/formats/`.
+`common.py` owns image-plane checks, image copies, loss accounting and portable
+sidecars; `coco.py`, `yolo.py`, and `cvat.py` own their external schemas. Imports
+commit once with a revision check; exports stage a new directory. Optional YAML
+parsing is imported only for YOLO input. No video extraction is implicit.
+
 ### Shared principles
 
 - Loading, analysis, transformation planning, reporting, and AI orchestration are

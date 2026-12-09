@@ -483,3 +483,12 @@ identifiers, and over-wide categoricals.
 - Public result models use dataclasses; schema-version and migration policy must be
   defined before 1.0.
 - Method-level performance benchmarks are not yet part of CI.
+
+### Image annotation interchange
+
+Implemented experimental COCO boxes/single polygons, YOLO detect/segment, and
+CVAT for images 1.1 boxes/rotated boxes/polygons/tags in both directions. Python
+and local-browser APIs share atomic imports and explicit loss reports with
+portable native sidecars. See `usage_docs/annotation-formats.md`. RLE/crowd,
+COCO keypoints/multipart polygons, YOLO pose/OBB, CVAT video tracks/masks/skeletons,
+and production-scale qualification remain unimplemented.

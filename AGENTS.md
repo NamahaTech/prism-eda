@@ -84,6 +84,9 @@ every test still passes:
 - `image_dataset.py`: sibling session for image folders — path discovery, and
   the label/split inferred from the directory layout. A directory of images is
   not a table collection, so it does not go through `catalog/`.
+- `annotations/formats/`: explicit image interchange adapters (COCO, YOLO,
+  CVAT). Imports validate then commit once; exports retain a portable native
+  sidecar and report conversion loss. Never silently flatten tracks or masks.
 - `catalog/`: loading, fingerprints, column catalog, keys, and relationships.
 - `sources/`: where `explore()` reads from. `base.py` is the contract every
   source implements, plus the two functions that make values comparable across

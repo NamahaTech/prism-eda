@@ -249,12 +249,48 @@ def serve(
                     if revision != project.revision:
                         raise ConflictError("Project changed; reload first")
                     project.import_lerobot(body["path"], episodes=body.get("episodes"))
+                elif path == "/api/import-images":
+                    if revision != project.revision:
+                        raise ConflictError("Project changed; reload first")
+                    options = (
+                        {"task": body.get("task", "detect")}
+                        if body["format"] == "yolo"
+                        else {
+                            "media_root": body.get("media_root") or None,
+                            "split": body.get("split", "unassigned"),
+                        }
+                    )
+                    project.import_images(
+                        body["path"], format=body["format"], **options
+                    )
                 elif path == "/api/export":
                     if revision != project.revision:
                         raise ConflictError("Project changed; reload first")
                     if body.get("format") == "native":
                         project.export(
                             body["path"], copy_media=bool(body.get("copy_media"))
+                        )
+                    elif body.get("format") in {
+                        "coco",
+                        "cvat",
+                        "yolo-detect",
+                        "yolo-segment",
+                    }:
+                        image_format = body["format"]
+                        kwargs = {}
+                        if image_format.startswith("yolo-"):
+                            kwargs["task"] = image_format.split("-", 1)[1]
+                            image_format = "yolo"
+                        project.export_images(
+                            body["path"],
+                            format=image_format,
+                            allow_lossy=body.get("allow_lossy") is True,
+                            episode_ids=(
+                                [body["episode_id"]]
+                                if body.get("image_scope") == "current"
+                                else None
+                            ),
+                            **kwargs,
                         )
                     elif body.get("format") == "subepisode":
                         from .windows import derive_subepisode
@@ -298,7 +334,14 @@ def serve(
                 self._json({"revision": project.revision})
             except ConflictError as exc:
                 self._json({"error": str(exc)}, 409)
-            except (ValueError, KeyError, OSError, TypeError, RuntimeError) as exc:
+            except (
+                ValueError,
+                KeyError,
+                OSError,
+                TypeError,
+                RuntimeError,
+                ImportError,
+            ) as exc:
                 self._json({"error": str(exc)}, 400)
 
     server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
