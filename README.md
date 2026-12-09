@@ -91,6 +91,22 @@ show: duplicate features, silent fallbacks, a feature reading the target, or
 rows in the extract from after the decision moment. See
 [the guide](docs/usage_docs/feature-engineering.md).
 
+## Local robotics annotation (experimental)
+
+`prism_eda.annotations` adds a local browser editor for photos, video keyframes,
+nested activities, captions, and synchronized robot demonstrations. Original
+media stays in place; edits have durable undo/redo. LeRobot imports/exports,
+explicit sub-episodes, and evidence-backed annotation reports connect labeling
+to training data preparation without uploading data or requiring a GPU.
+
+```bash
+python -m prism_eda.annotations /tmp/annotation-demo --demo
+```
+
+The demo requires FFmpeg and generates synthetic two-camera recordings, not real
+robot training data. See the [annotation guide](docs/usage_docs/annotations.md)
+for installation, all tools, training-format contracts, and current limits.
+
 ## Why it exists
 
 Traditional profiling tools produce a broad catalog: types, missing values, duplicates, distributions, and correlations. But a raw

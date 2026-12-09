@@ -1,11 +1,38 @@
 # Implementation Status
 
-Last updated: 2026-09-10 (feature engineering planner)
+Last updated: 2026-12-09 (experimental local robotics annotation)
 
 This file is the living scope ledger. Update it whenever a capability is added,
 removed, or materially re-scoped.
 
 ## Implemented
+
+### Robotics annotation (experimental)
+
+- Explicit `prism_eda.annotations` leaf package; existing EDA imports and
+  behavior remain independent of editing, video, and training dependencies.
+- Typed episodes, streams, object identities, temporal/spatial annotations,
+  parent/child validation, display-oriented pixel geometry, and clock mappings.
+- Local browser UI for manual image/video labels, boxes, rotated boxes,
+  polygons, brush masks, keypoints/skeletons, OCR transcription, activity spans,
+  events, captions, nested tasks, and Q&A. Numeric geometry editing is available;
+  per-vertex drag handles and model-based tracking are not implemented.
+- SQLite atomic batches and durable undo/redo; capability-protected loopback
+  server with bounded requests and media byte-range streaming.
+- Local LeRobot v2/v3 import, v2.1/v3.0 export, explicit GR00T modality mappings,
+  exact recorded-control retention, task language assignment, and sidecars for
+  annotations standard trainers do not consume.
+- Explicit sub-episode derivation, lazy media references, bounded telemetry
+  preview, sampled RGB statistics, and native portable export/import.
+- Standard evidence-backed annotation coverage/integrity reports, synthetic
+  two-camera demo, and real upstream LeRobot loader/batching verification.
+
+Still required before production qualification: hundreds-of-hours and
+mask-heavy scale benchmarks, broader real-robot data tests, GR00T GPU training,
+exact VFR editing, spatial edit handles, and richer quality diagnostics.
+AI assistance, collaboration, depth/audio editing, COCO/YOLO/CVAT conversion,
+and ROS/MCAP ingestion remain future work. Details and contracts:
+`docs/usage_docs/annotations.md`.
 
 ### Foundation
 

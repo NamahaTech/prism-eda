@@ -137,6 +137,13 @@ every test still passes:
   `pandas_exec.py` the vectorised one), `verify.py` (planner soundness and
   migration fidelity, deliberately separate claims), `contract.py`,
   `diagnostics.py`, and `results.py`. The core never imports it.
+- `annotations/`: experimental local robotics annotation engine and browser
+  editor, explicitly imported and independent of core EDA. `models.py` defines
+  versioned records; `project.py` validates graph edits; `store.py` owns atomic
+  persistence/history; `server.py` serves loopback assets; `lerobot.py` maps
+  recorded episodes without inventing controls. Media stays read-only. Source
+  clocks, display coordinates, label provenance, and lossy export boundaries
+  must remain explicit. See `docs/usage_docs/annotations.md` for current limits.
 - `evidence/`: provider-neutral evidence and finding contracts.
 - `artifacts.py`: structured report artifacts such as schema graphs.
 - `reporting/pdf.py` and `pdf_charts.py`: the PDF renderer (the `pdf` extra).

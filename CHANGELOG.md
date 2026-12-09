@@ -6,6 +6,27 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project intends to follow semantic versioning once its public API
 stabilizes.
 
+## [Unreleased]
+
+### Added
+
+- Experimental `prism_eda.annotations` package and `prism-annotate` CLI: local
+  browser editing of image regions, video keyframes, object identities, nested
+  activities, events, captions, manual OCR, and grounded Q&A.
+- Versioned native projects with SQLite transactions, persistent undo/redo,
+  stale-edit rejection, explicit portable exports, and media references.
+- Local LeRobot v2.0/v2.1/v3.0 ingestion, v2.1/v3.0 export, validated GR00T
+  modality mappings, recorded-control preservation, and language mapping.
+- Synchronized camera/telemetry previews, explicit sub-episode derivation,
+  sampled RGB normalization statistics with disclosure, and annotation reports.
+- A synthetic two-camera demo and an upstream LeRobot 0.4.2 loader/batching
+  verification script. GPU policy training and large-scale qualification are
+  not claimed. See `docs/usage_docs/annotations.md` for supported boundaries.
+
+Existing EDA APIs and dependencies are unchanged. FFmpeg is an external runtime
+requirement for video inspection, statistics, cropping, and demo generation;
+it is never invoked during ordinary EDA imports or analysis.
+
 ## [2.0.0] - 2026-11-19
 
 A major release. It widens what the library can be installed on (Python 3.10),

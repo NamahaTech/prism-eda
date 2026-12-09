@@ -70,6 +70,9 @@ Repository = "https://github.com/NamahaTech/prism-eda"
 Changelog = "https://github.com/NamahaTech/prism-eda/blob/main/CHANGELOG.md"
 Issues = "https://github.com/NamahaTech/prism-eda/issues"
 
+[project.scripts]
+prism-annotate = "prism_eda.annotations.__main__:main"
+
 # Optional dependencies for users who want extra features, or for your own dev/testing
 [project.optional-dependencies]
 dev = [

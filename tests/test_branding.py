@@ -24,6 +24,7 @@ from examples.sample_data import (
     sample_images,
     subscriptions,
 )
+from prism_eda.annotations import AnnotationProject
 from prism_eda.branding import Branding, resolve_branding
 from tests.test_features import _featureset, _txns
 
@@ -46,6 +47,7 @@ GOALS = (
     "feature_plan",
     "comparison",
     "exploration",
+    "annotation_profile",
 )
 
 
@@ -65,6 +67,8 @@ def results(tmp_path_factory) -> dict[str, object]:
     dataset = pe.load(tables)
     folder = sample_images(tmp_path_factory.mktemp("images"))
     frame = _txns()
+    annotation_project = AnnotationProject.create(tmp_path_factory.mktemp("annotation"))
+    annotation_project.add_episode("Demonstration", 5)
     return {
         "profile": dataset.profile(),
         "schema_discovery": dataset.discover_schema(),
@@ -84,6 +88,7 @@ def results(tmp_path_factory) -> dict[str, object]:
             {"orders": tables["orders"].tail(200)},
         ),
         "exploration": pe.explore(bank_tables(customers=300, transactions=6000)),
+        "annotation_profile": annotation_project.profile(),
     }
 
 

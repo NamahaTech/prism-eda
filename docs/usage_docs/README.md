@@ -29,6 +29,7 @@ Read them roughly in this order:
 | [Loading data](loading-data.md) | DataFrames, CSV/Parquet/Excel, folders, multi-table mappings |
 | [The baseline profile](profile.md) | `profile()` — issues vs alerts, distribution shape, correlations, missing structure |
 | [Image dataset profile](image-datasets.md) | `profile_images()` — split leakage, loader traps, quality, duplicates |
+| [Robotics annotation](annotations.md) | Local image/video editor, synchronized episodes, durable edits, LeRobot exports |
 | [Schema discovery](schema-discovery.md) | `discover_schema()` — candidate keys & relationships |
 | [Deep exploration](exploration.md) | `explore()` — whole databases or multi-table data: per-table profile, value-based relationships (including within one table), link networks |
 | [Database sources](database-sources.md) | `ClickHouseSource`, `PostgresSource`, limits, and what each backend estimates |

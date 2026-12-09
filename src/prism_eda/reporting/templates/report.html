@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  {% set page_title = dataset_title %}
+  {% set page_title = 'Annotation quality' if result.goal == 'annotation_profile' else dataset_title %}
   {% include "_brand_head.html" %}
   {% include "_report_styles.html" %}
 </head>
@@ -20,7 +20,7 @@
     <div class="mast-row">
 {% include "_brand_mast.html" %}
       <div class="recipe-pill" aria-label="Report recipe">
-        {% if result.goal == 'schema_discovery' %}Schema discovery{% elif result.goal == 'anomaly_detection' %}Anomaly review{% elif result.goal == 'classification' %}Classification readiness{% elif result.goal == 'regression' %}Regression readiness{% elif result.goal == 'time_series' %}Time series{% elif result.goal == 'clustering' %}Clustering{% elif result.goal == 'image_profile' %}Image dataset profile{% else %}Data profile{% endif %}
+        {% if result.goal == 'schema_discovery' %}Schema discovery{% elif result.goal == 'anomaly_detection' %}Anomaly review{% elif result.goal == 'classification' %}Classification readiness{% elif result.goal == 'regression' %}Regression readiness{% elif result.goal == 'time_series' %}Time series{% elif result.goal == 'clustering' %}Clustering{% elif result.goal == 'image_profile' %}Image dataset profile{% elif result.goal == 'annotation_profile' %}Annotation quality{% else %}Data profile{% endif %}
       </div>
     </div>
     <div class="mast-meta">
@@ -52,6 +52,8 @@
         {% if result.metadata.get('structure_found') %}Candidate segment map{% else %}No stable segment structure{% endif %}
       {%- elif result.goal == 'image_profile' -%}
         Image dataset quality profile
+      {%- elif result.goal == 'annotation_profile' -%}
+        Annotation quality
       {%- else -%}
         {{ dataset_title }}
       {%- endif -%}
@@ -59,9 +61,15 @@
     <p class="lede">{{ result.summary }}</p>
 
     <div class="stats" role="list" aria-label="Dataset overview">
+      {% if result.goal == 'annotation_profile' %}
+      {% for key, label in [('episode_count', 'Episodes'), ('stream_count', 'Streams'), ('annotation_count', 'Annotations')] %}
+      <div class="stat" role="listitem"><div class="n mono">{{ result.metadata.get(key, 0) | format_value }}</div><div class="l">{{ label }}</div></div>
+      {% endfor %}
+      {% else %}
       <div class="stat" role="listitem"><div class="n mono">{{ result.catalog.table_count | format_value }}</div><div class="l">Table{% if result.catalog.table_count != 1 %}s{% endif %}</div></div>
       <div class="stat" role="listitem"><div class="n mono">{{ result.catalog.row_count | format_value }}</div><div class="l">{% if result.goal == 'image_profile' %}Images{% else %}Rows{% endif %}</div></div>
       <div class="stat" role="listitem"><div class="n mono">{{ result.catalog.column_count | format_value }}</div><div class="l">{% if result.goal == 'image_profile' %}Manifest fields{% else %}Columns{% endif %}</div></div>
+      {% endif %}
       {% if result.goal == 'schema_discovery' %}
       <div class="stat" role="listitem"><div class="n mono">{{ result.metadata.get('candidate_relationships', result.findings | length) | format_value }}</div><div class="l">Candidate relationships</div></div>
       {# Recipes that genuinely separate defects from observations count them

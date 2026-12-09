@@ -22,6 +22,38 @@ without changing the deterministic result contract.
 
 ## 2. Public API principles
 
+### Annotation ownership boundary
+
+`prism_eda.annotations` is an explicitly imported sibling subsystem for editing,
+not a new `Dataset.analyze()` goal. `AnnotationProject.create/open` owns a local
+project. Typed `Episode`, `Stream`, `Object`, and `Annotation` records are edited
+through validated, transactional operations. Only `project.profile()` returns
+the existing `AnalysisResult` contract (`annotation_profile`).
+
+`models.py` defines records and display-pixel geometry; `project.py` validates
+episode graphs; `store.py` owns SQLite transactions/history; `media.py` handles
+bounded local inspection and telemetry reads; `exchange.py` owns native exports;
+`lerobot.py` owns robotics format mappings; `recordings.py` attaches controls;
+`windows.py` derives explicit sub-episodes; `tracks.py` exposes derived box
+interpolation; `video_stats.py` computes disclosed RGB estimates; `quality.py`
+creates evidence. `server.py` and packaged `assets/` provide the optional local
+editor over the same public operations. The server binds loopback and requires
+a per-session capability; it is not a multi-user service.
+
+Annotation creation/edits explicitly persist user work. This does not relax
+the existing rule that analysis itself writes nothing. Media stays read-only;
+cropping and export require explicit calls and new destinations. No provider SDK
+or model inference participates. Annotation records are not added to the
+assisted-analysis registry. The base package never imports this subsystem.
+
+Native schema version 1 is explicit; unsupported versions fail closed. Time is
+episode-relative seconds, intervals are half-open, and each stream maps source
+time via scale plus offset. Images use EXIF-oriented display coordinates. Export
+adapters state what standard trainers consume and preserve other labels in a
+sidecar. See `docs/usage_docs/annotations.md` for current format/version limits.
+
+### Shared principles
+
 - Loading, analysis, transformation planning, reporting, and AI orchestration are
   separate concerns.
 - No public analysis function mutates user DataFrames.

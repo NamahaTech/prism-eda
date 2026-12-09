@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Annotation studio</title>
+    <link rel="stylesheet" href="/style.css" />
+    <script src="/app.js" defer></script>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <span class="mark">◈</span>
+        <div>Annotation studio<small>ROBOTICS WORKSPACE</small></div>
+      </div>
+      <div class="local"><span></span> Local · your data stays here</div>
+      <nav>
+        <button id="undo" title="Undo (⌘Z)">↶ Undo</button
+        ><button id="redo" title="Redo (⌘⇧Z)">↷ Redo</button
+        ><button id="report">Quality report</button
+        ><button id="export" class="accent">Export dataset ↗</button>
+      </nav>
+    </header>
+    <div id="notice" role="status" aria-live="polite">
+      Connecting to your local project…
+    </div>
+    <main>
+      <aside class="library">
+        <div class="section-title">
+          EPISODES <span id="episode-count">0</span>
+        </div>
+        <input
+          id="search"
+          placeholder="Search episodes…"
+          aria-label="Search episodes"
+        />
+        <div id="episodes"></div>
+        <div class="library-actions">
+          <button id="add-media">＋ Image or video</button
+          ><button id="import-lerobot">＋ LeRobot dataset</button>
+        </div>
+        <div class="hint">
+          Original media is referenced in place. Saved edits are transactional
+          and recoverable.
+        </div>
+      </aside>
+      <section class="workspace">
+        <div class="workspace-heading">
+          <div>
+            <small>DEMONSTRATION</small>
+            <h1 id="episode-title">Your next dataset starts here</h1>
+          </div>
+          <button id="episode-settings">Episode settings</button>
+        </div>
+        <div id="empty">
+          <div class="empty-icon">▣</div>
+          <h2>See the action. Give it meaning.</h2>
+          <p>
+            Open a local recording or import a LeRobot dataset to annotate
+            objects, actions, and nested subtasks.
+          </p>
+          <p class="hint">No account, cloud service, or GPU required.</p>
+        </div>
+        <div id="editor" hidden>
+          <div class="viewer-toolbar">
+            <label
+              >Camera
+              <select id="camera" aria-label="Active camera"></select></label
+            ><button id="add-camera">＋ Camera</button
+            ><button id="camera-settings">Sync</button
+            ><span id="dimensions"></span>
+          </div>
+          <div class="stage" id="stage">
+            <div class="media-plane">
+              <video id="video" muted playsinline preload="metadata"></video
+              ><img id="image" alt="Current annotation image" hidden /><canvas
+                id="overlay"
+                aria-label="Annotation drawing surface"
+              ></canvas>
+            </div>
+          </div>
+          <div class="transport">
+            <button id="play" title="Play/pause (Space)">▶</button
+            ><button id="back" title="Previous nominal frame">‹</button
+            ><button id="forward" title="Next nominal frame">›</button
+            ><input
+              id="seek"
+              type="range"
+              min="0"
+              max="1"
+              step="0.001"
+              value="0"
+              aria-label="Episode time"
+            /><output id="clock">0.000 / 0.000</output
+            ><select id="speed" aria-label="Playback speed">
+              <option value="0.5">0.5×</option>
+              <option value="1" selected>1×</option>
+              <option value="2">2×</option>
+            </select>
+          </div>
+          <div id="other-cameras"></div>
+          <div class="timeline-heading">
+            <h2>Activity timeline</h2>
+            <span>Nested spans · point events · object keyframes</span
+            ><button id="new">＋ Annotation</button>
+          </div>
+          <div id="timeline"></div>
+          <details class="telemetry">
+            <summary>
+              Robot telemetry <span>Recorded state & action</span>
+            </summary>
+            <button id="load-telemetry">Read ±5 seconds</button
+            ><select
+              id="telemetry-channel"
+              aria-label="Telemetry channel"
+            ></select
+            ><canvas id="telemetry-plot" width="900" height="160"></canvas>
+            <div id="telemetry-info" class="hint"></div>
+          </details>
+        </div>
+      </section>
+      <aside class="inspector">
+        <div class="section-title">
+          ANNOTATION <span id="edit-state">NEW</span>
+        </div>
+        <form id="annotation-form">
+          <label
+            >Type<select id="kind">
+              <optgroup label="Activity & language">
+                <option value="segment">Activity segment</option>
+                <option value="task">Task / subtask</option>
+                <option value="event">Event marker</option>
+                <option value="caption">Caption</option>
+                <option value="classification">Classification</option>
+                <option value="qa">Question & answer</option>
+              </optgroup>
+              <optgroup label="Spatial keyframe">
+                <option value="box">Bounding box</option>
+                <option value="rotated_box">Rotated box</option>
+                <option value="polygon">Polygon</option>
+                <option value="mask">Brush mask</option>
+                <option value="keypoints">Keypoints / skeleton</option>
+                <option value="ocr">Text region (OCR)</option>
+              </optgroup>
+            </select></label
+          >
+          <label
+            >Label / verb<input
+              id="label"
+              placeholder="e.g. grasp cup"
+              maxlength="300"
+          /></label>
+          <div class="pair">
+            <label
+              >Start (s)<input
+                id="start"
+                type="number"
+                min="0"
+                step="0.001"
+                value="0" /></label
+            ><label
+              >End (s)<input
+                id="end"
+                type="number"
+                min="0"
+                step="0.001"
+                value="0"
+            /></label>
+          </div>
+          <div class="pair">
+            <button type="button" id="mark-start">[ Mark start</button
+            ><button type="button" id="mark-end">] Mark end</button>
+          </div>
+          <label
+            >Parent task<select id="parent">
+              <option value="">No parent</option>
+            </select></label
+          >
+          <label
+            >Object / track<select id="object">
+              <option value="">No object</option>
+            </select></label
+          ><button type="button" id="new-object">
+            ＋ Define object identity
+          </button>
+          <label
+            >Actor<select id="actor">
+              <option value="">Unspecified</option>
+            </select></label
+          ><label
+            >Target object<select id="target">
+              <option value="">Unspecified</option>
+            </select></label
+          >
+          <label id="question-label" hidden
+            >Question<input
+              id="question"
+              placeholder="Was the cup placed on the tray?"
+          /></label>
+          <label
+            >Description / transcription / answer<textarea
+              id="text"
+              rows="3"
+              placeholder="Describe what is visible…"
+            ></textarea>
+          </label>
+          <label
+            ><input id="outside" type="checkbox" /> Object outside view</label
+          ><label
+            >Certainty<select id="status">
+              <option value="annotated">Annotated</option>
+              <option value="uncertain">Uncertain</option>
+              <option value="negative">Explicit negative</option>
+            </select></label
+          >
+          <div id="spatial-controls" hidden>
+            <p class="hint" id="draw-help">
+              Draw on the image. Save to commit.
+            </p>
+            <div class="pair">
+              <label
+                >Angle (°)<input
+                  id="angle"
+                  type="number"
+                  value="0"
+                  step="1" /></label
+              ><label
+                >Brush (px)<input
+                  id="brush"
+                  type="number"
+                  value="16"
+                  min="1"
+                  max="200"
+              /></label>
+            </div>
+            <label><input id="erase" type="checkbox" /> Erase mask</label
+            ><button type="button" id="finish">Finish points / mask</button>
+            <details>
+              <summary>Geometry & skeleton edges</summary>
+              <textarea
+                id="geometry"
+                rows="5"
+                spellcheck="false"
+                placeholder='{"points": [[20, 20, 2]], "edges": []}'
+              ></textarea>
+            </details>
+          </div>
+          <div class="form-actions">
+            <button type="submit" class="accent">Save annotation</button
+            ><button type="button" id="delete" class="danger" hidden>
+              Delete
+            </button>
+          </div>
+        </form>
+        <p class="hint">
+          ⌘Z undo · Space play · [ / ] mark time<br />Enter finishes polygon or
+          keypoints.<br />Video seeking uses browser presentation time;
+          frame-step buttons use the nominal FPS hint.
+        </p>
+      </aside>
+    </main>
+    <dialog id="dialog">
+      <form id="dialog-form">
+        <h2 id="dialog-title"></h2>
+        <div id="dialog-fields"></div>
+        <p id="dialog-note" class="hint"></p>
+        <div class="dialog-actions">
+          <button type="button" id="cancel-dialog">Cancel</button
+          ><button type="submit" class="accent">Continue</button>
+        </div>
+      </form>
+    </dialog>
+    <footer>
+      <span id="revision">Project revision —</span
+      ><span>Manual annotation · original recordings preserved</span>
+    </footer>
+  </body>
+</html>
