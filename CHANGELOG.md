@@ -8,7 +8,17 @@ stabilizes.
 
 ## [Unreleased]
 
+### Fixed
+
+- Assisted-analysis recipe and interpretation prose now omit findings involving
+  restricted columns, closing a column-name leak after tool execution for all providers.
+
 ### Added
+
+- Optional `OllamaProvider` and `ai-ollama` extra: configure an endpoint/model once
+  per investigator for all sessions, or use `OLLAMA_HOST` / `OLLAMA_MODEL`.
+  Native chat decisions and text interpretation reuse privacy/evidence controls,
+  with bounded HTTP requests and sanitized errors; no server startup or model pulls.
 
 - Mask and skeleton interchange: COCO compressed/uncompressed RLE import, RLE
   export, crowd flags and keypoints; CVAT masks/skeletons; YOLO pose. Native

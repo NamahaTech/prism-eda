@@ -237,9 +237,82 @@ The assisted layer keeps the same trust contract as the rest of Prism:
 - **Determinism where it counts.** The evidence and recipe results are
   deterministic; only the model's narration varies between runs.
 
+## Ollama: configure the endpoint once
+
+Install the optional local-provider extra (no Google SDK required):
+
+```bash
+pip install 'prism-eda[ai-ollama]'
+```
+
+Use an already-running Ollama server and an already-installed model. Replace the
+model name below with one available on your server:
+
+```python
+import prism_eda as pe
+from prism_eda.assisted_analysis import Investigator, OllamaProvider
+
+provider = OllamaProvider(
+    endpoint="http://localhost:11434",
+    model="your-installed-model",
+    timeout=120,
+    max_output_tokens=2048,
+)
+investigator = Investigator(pe.load("data.csv"), provider=provider)
+session = investigator.start("profile")
+result = session.run()
+result.to_html("investigation.html")
+
+# Subsequent sessions on this investigator use the same endpoint and model.
+next_session = investigator.start("schema_discovery")
+```
+
+`endpoint` is the HTTP(S) server base URL, optionally with a reverse-proxy path
+prefix, without `/api/chat` or `/v1`. No process-global session configuration is
+changed. Separate investigators can use different endpoints and models. Setting
+up a provider makes no network call. Only running an investigation sends requests.
+The library does not start Ollama, pull models, or fall back to a cloud provider.
+
+Alternatively, set `OLLAMA_HOST` and `OLLAMA_MODEL` and use
+`OllamaProvider.from_env()`. Explicit `endpoint=` and `model=` override those
+variables. `OLLAMA_HOST` accepts a bare `localhost:11434`; the constructor requires
+an explicit HTTP(S) URL. A model must always be supplied; there is no automatic
+model selection. The default endpoint is `http://localhost:11434`.
+
+The adapter uses Ollama's native non-streaming `/api/chat` endpoint: JSON mode
+for investigation decisions, free text for the optional interpretation pass.
+Both use privacy-filtered aggregate context and evidence validation. Findings
+involving excluded, aliased or redacted columns are omitted from model-facing
+recipe/interpretation prose; recipe summaries become generic when any column is
+restricted. Full original findings and evidence remain in the local result.
+Column descriptions continue to use the configured aliases/redaction.
+A remote endpoint receives that context on the configured server; local hosting
+does not change the privacy policy. Raw rows and annotation media are not sent.
+User-supplied goals and domain notes are included, so do not put secrets in them.
+
+Requests have a per-attempt socket timeout (120 seconds by default), a 4 MiB
+response cap and at most two retries on connection failures, timeouts or transient
+HTTP errors. `max_retries=0` disables retries. Invalid/empty responses and permanent
+HTTP errors fail with `ProviderError`; model reply/error bodies and the endpoint
+are excluded from its message. Interpretation failure still degrades to no AI
+interpretation, as with other providers. No retries occur for malformed model
+decisions. Local models must follow the prompted JSON protocol reliably; model
+quality and speed vary, and no specific model's accuracy is guaranteed.
+
+`temperature`, `max_output_tokens`, `timeout`, `max_retries`, `retry_backoff`, and
+`keep_alive` can be configured on the provider. `keep_alive="5m"` follows Ollama's
+usual retention window; `keep_alive=0` requests unloading after each response,
+which saves idle RAM but may increase latency across tool calls. Redirects and
+environment proxies are disabled; contact the intended HTTP(S) endpoint directly.
+Authenticated gateways and the OpenAI-compatible Ollama API are not implemented.
+
+See the [official Ollama chat API](https://docs.ollama.com/api/chat) for the wire
+contract. Tests use mocked HTTP responses, including failure cases and complete
+investigation sessions; running a real model is not part of the automated suite.
+
 ## Bringing your own provider
 
-`GeminiProvider` and `FakeProvider` both implement a tiny `LLMProvider`
+`GeminiProvider`, `OllamaProvider`, and `FakeProvider` implement a tiny `LLMProvider`
 interface — given a `DecisionRequest`, return a `ProviderDecision`. To support a
 different backend, implement that one method:
 

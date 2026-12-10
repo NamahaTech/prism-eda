@@ -15,6 +15,7 @@ import math
 from collections.abc import Sequence
 from typing import Any
 
+from prism_eda.assisted_analysis._privacy import restricted_columns, safe_findings
 from prism_eda.catalog.models import DatasetCatalog
 from prism_eda.evidence.models import Evidence, Finding
 from prism_eda.privacy.models import PrivacyPolicy
@@ -302,7 +303,10 @@ def interpret(
     rather than showing an empty panel.
     """
     columns_block, disclosed = _columns_block(catalog, privacy)
-    findings_block = _findings_block(findings)
+    restricted = restricted_columns(catalog, privacy)
+    findings_block = _findings_block(safe_findings(findings, evidence, restricted))
+    if restricted:
+        summary = "Analysis complete; findings filtered by column privacy."
     relationships_block, ordered_relationships = _relationships_block(evidence, privacy)
     try:
         column_reads = _read_columns(provider, columns_block, disclosed)

@@ -1,4 +1,4 @@
-"""Optional AI-assisted investigation layer (the ``ai-gemini`` extra).
+"""Optional AI-assisted investigation layer (``ai-gemini`` or ``ai-ollama`` extra).
 
 This subpackage plans and explains analyses with a language model, but only over
 Prism's deterministic tools — the model never sees raw data, never runs code, and
@@ -24,8 +24,8 @@ try:
     import langgraph  # noqa: F401
 except ImportError as error:  # pragma: no cover - exercised only without the extra
     raise ImportError(
-        "AI-assisted analysis requires the 'ai-gemini' extra. Install it with: "
-        "pip install 'prism-eda[ai-gemini]'"
+        "AI-assisted analysis requires an AI extra. Install it with: "
+        "pip install 'prism-eda[ai-gemini]' or 'prism-eda[ai-ollama]'"
     ) from error
 
 from prism_eda.assisted_analysis.investigator import (
@@ -38,6 +38,7 @@ from prism_eda.assisted_analysis.providers import (
     FakeProvider,
     GeminiProvider,
     LLMProvider,
+    OllamaProvider,
     ProviderDecision,
     ProviderError,
     ToolInvocation,
@@ -52,6 +53,7 @@ __all__ = [
     "InvestigationSession",
     "Investigator",
     "LLMProvider",
+    "OllamaProvider",
     "ProviderDecision",
     "ProviderError",
     "ToolInvocation",

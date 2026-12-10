@@ -20,7 +20,7 @@ later plan and explain analysis, but it does not invent numeric truth.
   discovery (including within one table), link networks, HTML and PDF reports
 - Implemented recipes: baseline profile, schema discovery, anomaly detection,
   classification, regression, time series, clustering, image dataset profile
-- Optional AI-assisted investigation via the `ai-gemini` extra
+- Optional AI-assisted investigation via the `ai-gemini` and `ai-ollama` extras
   (`prism_eda.assisted_analysis`): an LLM plans over the deterministic tools only
 - All eight prism-rays on the README roadmap now ship
 - `prism_eda.features`: a feature-engineering planner (batch path). Modular
@@ -172,7 +172,7 @@ every test still passes:
 - `privacy/`: allow/redact/alias/exclude controls for AI-assisted payloads.
 - `assisted_analysis/`: optional LLM layer (providers, deterministic tool
   registry, LangGraph flow, investigator). Depends on the core one-way; the core
-  never imports it. Lives behind the `ai-gemini` extra.
+  never imports it. Lives behind the `ai-gemini` or `ai-ollama` extras.
 
 ## Documentation discipline
 

@@ -330,12 +330,16 @@ identifiers, and over-wide categoricals.
 - Wired into the AI-assisted layer: governs the dataset overview / schema
   description sent to a provider; raw values withheld by default
 
-### AI-assisted investigation (`ai-gemini` extra)
+### AI-assisted investigation (`ai-gemini` / `ai-ollama` extras)
 
 - `assisted_analysis/` leaf package; the deterministic core imports no LLM library
 - Provider-neutral `LLMProvider` interface with neutral request/decision types
 - `GeminiProvider` over the `google-genai` SDK using a portable prompted-JSON
   protocol (works with Gemma and Gemini; default model `gemma-4-31b-it`)
+- `OllamaProvider` for configurable local/remote Ollama endpoints, native chat
+  JSON decisions and text interpretation; `ai-ollama` extra requires no Google SDK.
+  Mocked wire-contract and session/privacy tests cover bounded failures; real
+  model quality/performance qualification remains user/environment dependent.
 - `FakeProvider` for deterministic, offline tests and docs
 - Deterministic tool registry the model may call (`list_tables`, `describe_table`,
   `profile_dataset`, `discover_schema`, `detect_anomalies`,

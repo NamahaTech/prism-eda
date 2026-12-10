@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from prism_eda.artifacts import Artifact
+from prism_eda.assisted_analysis._privacy import restricted_columns, safe_findings
 from prism_eda.assisted_analysis.providers.base import ToolSpec
 from prism_eda.dataset import Dataset
 from prism_eda.evidence.models import Evidence, Finding
@@ -52,11 +53,18 @@ def _finding_payload(findings: tuple[Finding, ...]) -> list[dict[str, Any]]:
     ]
 
 
-def _recipe_summary(result: Any) -> dict[str, Any]:
+def _recipe_summary(
+    result: Any, dataset: Dataset, privacy: PrivacyPolicy
+) -> dict[str, Any]:
+    restricted = restricted_columns(dataset.catalog(), privacy)
     return {
         "status": str(result.status),
-        "summary": result.summary,
-        "findings": _finding_payload(result.findings),
+        "summary": "Analysis complete; findings filtered by column privacy."
+        if restricted
+        else result.summary,
+        "findings": _finding_payload(
+            safe_findings(result.findings, result.evidence, restricted)
+        ),
     }
 
 
@@ -133,7 +141,7 @@ def _profile(
 ) -> ToolOutput:
     result = dataset.profile()
     return ToolOutput(
-        summary=_recipe_summary(result),
+        summary=_recipe_summary(result, dataset, privacy),
         evidence=result.evidence,
         findings=result.findings,
         artifacts=result.artifacts,
@@ -145,7 +153,7 @@ def _discover_schema(
 ) -> ToolOutput:
     result = dataset.discover_schema()
     return ToolOutput(
-        summary=_recipe_summary(result),
+        summary=_recipe_summary(result, dataset, privacy),
         evidence=result.evidence,
         findings=result.findings,
         artifacts=result.artifacts,
@@ -161,7 +169,7 @@ def _detect_anomalies(
         expected_contamination=args.get("expected_contamination"),
     )
     return ToolOutput(
-        summary=_recipe_summary(result),
+        summary=_recipe_summary(result, dataset, privacy),
         evidence=result.evidence,
         findings=result.findings,
         artifacts=result.artifacts,
@@ -180,7 +188,7 @@ def _assess_classification(
         max_categories=int(args.get("max_categories", 50)),
     )
     return ToolOutput(
-        summary=_recipe_summary(result),
+        summary=_recipe_summary(result, dataset, privacy),
         evidence=result.evidence,
         findings=result.findings,
         artifacts=result.artifacts,
@@ -199,7 +207,7 @@ def _assess_regression(
         max_categories=int(args.get("max_categories", 50)),
     )
     return ToolOutput(
-        summary=_recipe_summary(result),
+        summary=_recipe_summary(result, dataset, privacy),
         evidence=result.evidence,
         findings=result.findings,
         artifacts=result.artifacts,
@@ -221,7 +229,7 @@ def _analyze_time_series(
         table=args.get("table"),
     )
     return ToolOutput(
-        summary=_recipe_summary(result),
+        summary=_recipe_summary(result, dataset, privacy),
         evidence=result.evidence,
         findings=result.findings,
         artifacts=result.artifacts,
@@ -237,7 +245,7 @@ def _assess_clustering(
         table=args.get("table"),
     )
     return ToolOutput(
-        summary=_recipe_summary(result),
+        summary=_recipe_summary(result, dataset, privacy),
         evidence=result.evidence,
         findings=result.findings,
         artifacts=result.artifacts,

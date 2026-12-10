@@ -12,6 +12,7 @@ from prism_eda.assisted_analysis.providers.base import (
 )
 from prism_eda.assisted_analysis.providers.fake import FakeProvider
 from prism_eda.assisted_analysis.providers.gemini import GeminiProvider
+from prism_eda.assisted_analysis.providers.ollama import OllamaProvider
 
 __all__ = [
     "DecisionRequest",
@@ -19,6 +20,7 @@ __all__ = [
     "FakeProvider",
     "GeminiProvider",
     "LLMProvider",
+    "OllamaProvider",
     "ProviderDecision",
     "ProviderError",
     "StepRecord",

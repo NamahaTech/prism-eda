@@ -11,6 +11,7 @@ Status: Living public contract. Implemented behavior is tracked in
 - Python package: `prism_eda`
 - Base install: `pip install prism-eda`
 - Gemini/Gemma-assisted investigation: `pip install prism-eda[ai-gemini]`
+- Ollama-assisted investigation: `pip install prism-eda[ai-ollama]`
 - Image dataset profiling is included in the base install and uses Pillow.
 - Python support: 3.10 and newer
 - License: MIT
@@ -471,7 +472,7 @@ result = dataset.analyze(
 The optional terminal adapter subscribes to events and handles questions. Core
 analysis never calls `input()` or assumes a notebook, terminal, or GUI.
 
-## 11. Assisted analysis (`ai-gemini` extra)
+## 11. Assisted analysis (`ai-gemini` / `ai-ollama` extras)
 
 Implemented. The investigator plans over the deterministic tools; it does not
 change the result contract — `run()` returns the same `AnalysisResult`.
@@ -494,6 +495,14 @@ result = session.run()
 prompted-JSON protocol, so it works with both Gemma and Gemini models. A
 deterministic `FakeProvider` drives the same flow offline for tests and docs. Any
 backend can be supported by implementing the `LLMProvider.decide` method.
+
+`OllamaProvider(model=..., endpoint="http://localhost:11434")` implements the same
+interface using Python's standard-library HTTP transport and the shared JSON
+protocol. Configure it once as the investigator's provider; every session uses
+that endpoint for decisions and interpretation. `from_env()` reads `OLLAMA_HOST`
+and `OLLAMA_MODEL`. The `ai-ollama` extra installs orchestration dependencies but
+no provider SDK. HTTP responses/retries/timeouts are bounded; redirects and
+ambient proxies are disabled. No endpoint or response body is added to reports.
 
 Hard contract (enforced in code):
 

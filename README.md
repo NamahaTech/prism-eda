@@ -216,8 +216,8 @@ JavaScript, or an AI provider.
 
 - A provider-neutral investigator that selects from a fixed deterministic tool
   registry rather than executing arbitrary code.
-- Gemini/Gemma integration plus an offline deterministic `FakeProvider` for
-  tests and demos.
+- Gemini/Gemma and Ollama integrations plus an offline deterministic
+  `FakeProvider` for tests and demos.
 - Evidence-citation validation: unsupported model claims are discarded.
 - Privacy controls to allow, redact, alias, or exclude columns from provider
   context; raw values are withheld by default.
@@ -267,6 +267,9 @@ python -m pip install "prism-eda[excel]"
 
 # Use the optional Gemini/Gemma assisted investigator.
 python -m pip install "prism-eda[ai-gemini]"
+
+# Use an existing Ollama server.
+python -m pip install "prism-eda[ai-ollama]"
 
 # PDF reports.
 python -m pip install "prism-eda[pdf]"
@@ -533,6 +536,24 @@ See [the product research brief](https://github.com/NamahaTech/prism-eda/blob/ma
 confirmed direction.
 Set `GEMINI_API_KEY` in the environment before creating `GeminiProvider`.
 
+### Ollama-assisted EDA
+
+Use an existing Ollama server with `pip install 'prism-eda[ai-ollama]'`:
+
+```python
+from prism_eda.assisted_analysis import Investigator, OllamaProvider
+
+investigator = Investigator(
+    dataset,
+    provider=OllamaProvider(endpoint="http://localhost:11434", model="your-installed-model"),
+)
+result = investigator.start("profile").run()
+```
+
+The configured provider is reused by all of this investigator's sessions. The
+[AI-assisted analysis guide](docs/usage_docs/ai-assisted-analysis.md#ollama-configure-the-endpoint-once)
+covers environment variables, privacy, timeouts and model memory retention.
+
 ## AI features
 
 The optional AI layer gives an LLM a tightly constrained role: it chooses
@@ -549,7 +570,8 @@ bounded provider/tool loop ──► deterministic recipes ──► evidence ba
 ```
 
 - **Providers:** `GeminiProvider` supports Gemini and Gemma through Google’s
-  GenAI SDK; `FakeProvider` makes offline, deterministic tests possible. The
+  GenAI SDK; `OllamaProvider` uses a configurable Ollama endpoint and model;
+  `FakeProvider` makes offline, deterministic tests possible. The
   `LLMProvider` protocol keeps adapters replaceable.
 - **Privacy:** aggregate catalog/recipe summaries are shared according to a
   `PrivacyPolicy`; raw cell values are not sent by default. Per-column controls
